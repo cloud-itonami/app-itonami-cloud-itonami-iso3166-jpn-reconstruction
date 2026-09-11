@@ -82,7 +82,7 @@ It registers, with the authority for each:
 ### Verifying it
 
 ```bash
-nbb scripts/verify-facts.cljk
+kbb --backend sci scripts/verify-facts.cljk
 ```
 
 Re-fetches every entry from the live authority. Three exit codes, and the
