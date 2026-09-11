@@ -26,7 +26,7 @@
   requirement surfaced — the citable set is [`facts.edn`](../facts.edn), and a
   requirement whose authority is not in it has no spec-basis here. Extend the
   register against the authority; never invent a law id or a URL. Confirm the
-  register still holds with `nbb scripts/verify-facts.cljs` (exit 2 means the
+  register still holds with `nbb scripts/verify-facts.cljk` (exit 2 means the
   run could not answer, which is not a pass)
 - approval workflow for any filing, registration, or compliance-program
   submission
