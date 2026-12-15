@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-jpn-reconstruction
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.reconstructionzonecompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-jpn-reconstruction")
+  (:iri-base "https://itonami.cloud/ns/reconstruction-zone-compliance#")
+
+  (class :reconstruction-zone-compliance/ReconstructionZone
+    (:extends [:kotoba/Resource])
+    (:implements [:reconstruction-zone-compliance/DomainGovernedArtifact])
+    (:primary-key :reconstruction-zone-compliance/entityId)
+    (:required [:reconstruction-zone-compliance/entityId :reconstruction-zone-compliance/zoneCode :reconstruction-zone-compliance/zoneNameJa :reconstruction-zone-compliance/zoneNameRomaji :reconstruction-zone-compliance/prefectureCode :reconstruction-zone-compliance/designatedDate :reconstruction-zone-compliance/isActive])
+    (:invariant "Every active ReconstructionZone must be overseen by at least one active ComplianceGovernor; no zone may exist without a governance assignmen")
+    (:meaning "governor"))
+
+  (class :reconstruction-zone-compliance/ProcurementEligibilityRule
+    (:extends [:kotoba/Resource])
+    (:implements [:reconstruction-zone-compliance/DomainGovernedArtifact])
+    (:primary-key :reconstruction-zone-compliance/entityId)
+    (:required [:reconstruction-zone-compliance/entityId :reconstruction-zone-compliance/ruleCode :reconstruction-zone-compliance/ruleDescription :reconstruction-zone-compliance/eligibilityCategory :reconstruction-zone-compliance/minimumCapital :reconstruction-zone-compliance/localPresenceRequired :reconstruction-zone-compliance/effectiveFrom])
+    (:invariant "A ProcurementEligibilityRule must always be traceable to at least one RegulatoryDocument; rules without a source document are invalid.")
+    (:meaning "rule-manager"))
+
+  (class :reconstruction-zone-compliance/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:reconstruction-zone-compliance/DomainGovernedArtifact])
+    (:primary-key :reconstruction-zone-compliance/entityId)
+    (:required [:reconstruction-zone-compliance/entityId :reconstruction-zone-compliance/governorId :reconstruction-zone-compliance/governorName :reconstruction-zone-compliance/governorType :reconstruction-zone-compliance/jurisdictionScope :reconstruction-zone-compliance/certificationLevel :reconstruction-zone-compliance/activeSince])
+    (:invariant "An OperatorProfile's complianceStatus must be derived from the most recent AuditLedgerEntry; stale or manually overridden statuses are prohi")
+    (:meaning "compliance-verifier"))
+
+  (class :reconstruction-zone-compliance/OperatorProfile
+    (:extends [:kotoba/Resource])
+    (:implements [:reconstruction-zone-compliance/DomainGovernedArtifact])
+    (:primary-key :reconstruction-zone-compliance/entityId)
+    (:required [:reconstruction-zone-compliance/entityId :reconstruction-zone-compliance/operatorId :reconstruction-zone-compliance/operatorName :reconstruction-zone-compliance/corporateRegistrationNumber :reconstruction-zone-compliance/serviceCategory :reconstruction-zone-compliance/complianceStatus :reconstruction-zone-compliance/lastAuditDate])
+    (:invariant "AuditLedgerEntry entries with isImmutable=true must never be modified or deleted; append-only semantics are enforced.")
+    (:meaning "ledger-keeper"))
+
+  (class :reconstruction-zone-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:reconstruction-zone-compliance/DomainGovernedArtifact])
+    (:primary-key :reconstruction-zone-compliance/entityId)
+    (:required [:reconstruction-zone-compliance/entityId :reconstruction-zone-compliance/entryId :reconstruction-zone-compliance/auditType :reconstruction-zone-compliance/auditResult :reconstruction-zone-compliance/auditTimestamp :reconstruction-zone-compliance/auditorId :reconstruction-zone-compliance/notes])
+    (:invariant "When a RegulatoryDocument is marked isSuperseded=true, the supersededBy field must reference a valid, non-superseded document ID.")
+    (:meaning "document-curator"))
+
+  (class :reconstruction-zone-compliance/RegulatoryDocument
+    (:extends [:kotoba/Resource])
+    (:implements [:reconstruction-zone-compliance/DomainGovernedArtifact])
+    (:primary-key :reconstruction-zone-compliance/entityId)
+    (:required [:reconstruction-zone-compliance/entityId :reconstruction-zone-compliance/documentId :reconstruction-zone-compliance/documentTitle :reconstruction-zone-compliance/documentType :reconstruction-zone-compliance/issuedDate :reconstruction-zone-compliance/effectiveDate :reconstruction-zone-compliance/isSuperseded])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An official document or regulation issued by the Reconstruction Agency governing procurement or eligibility within special reconstruction zones."))
+
+  (relation :reconstruction-zone-compliance/zoneContainsEligibilityRule
+    (:from :reconstruction-zone-compliance/ReconstructionZone)
+    (:to :reconstruction-zone-compliance/ProcurementEligibilityRule)
+    (:foreign-key :reconstruction-zone-compliance/entityId))
+
+  (relation :reconstruction-zone-compliance/governorOverseesZone
+    (:from :reconstruction-zone-compliance/ComplianceGovernor)
+    (:to :reconstruction-zone-compliance/ReconstructionZone)
+    (:foreign-key :reconstruction-zone-compliance/entityId))
+
+  (relation :reconstruction-zone-compliance/operatorSubjectToEligibilityRule
+    (:from :reconstruction-zone-compliance/OperatorProfile)
+    (:to :reconstruction-zone-compliance/ProcurementEligibilityRule)
+    (:foreign-key :reconstruction-zone-compliance/entityId))
+
+  (relation :reconstruction-zone-compliance/auditLedgerRecordsGovernorDecision
+    (:from :reconstruction-zone-compliance/ComplianceGovernor)
+    (:to :reconstruction-zone-compliance/AuditLedgerEntry)
+    (:foreign-key :reconstruction-zone-compliance/entityId))
+
+  (relation :reconstruction-zone-compliance/regulatoryDocumentInformsEligibilityRule
+    (:from :reconstruction-zone-compliance/RegulatoryDocument)
+    (:to :reconstruction-zone-compliance/ProcurementEligibilityRule)
+    (:foreign-key :reconstruction-zone-compliance/entityId))
+
+  (action :reconstruction-zone-compliance/verify-zone-eligibility
+    (:target :reconstruction-zone-compliance/ProcurementEligibilityRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Evaluates whether an operator meets the eligibility criteria defined by a procurement eligibility rule within a specific reconstruction zone."))
+
+  (action :reconstruction-zone-compliance/record-audit-decision
+    (:target :reconstruction-zone-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates an immutable audit ledger entry documenting a compliance governor's decision on operator eligibility or procurement adherence."))
+
+  (action :reconstruction-zone-compliance/update-operator-compliance-status
+    (:target :reconstruction-zone-compliance/OperatorProfile)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Updates the compliance status of an operator profile based on the latest audit results and eligibility rule evaluations."))
+
+  (action :reconstruction-zone-compliance/register-regulatory-document
+    (:target :reconstruction-zone-compliance/RegulatoryDocument)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new or updated regulatory document issued by the Reconstruction Agency into the compliance knowledge base."))
+
+  (action :reconstruction-zone-compliance/activate-compliance-governor
+    (:target :reconstruction-zone-compliance/ComplianceGovernor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Activates or reactivates a compliance governor entity and assigns jurisdiction over one or more reconstruction zones."))
+
+)
